@@ -157,6 +157,9 @@ struct ContentView: View {
                     }
                 }
             }
+            // Keep rows readable on wide windows (iPhone Duo inner display, iPad, landscape)
+            .frame(maxWidth: 700)
+            .frame(maxWidth: .infinity)
             .id(viewModel.currentDate)
             .transition(.asymmetric(
                 insertion: .move(edge: swipeInsertEdge),
@@ -171,7 +174,7 @@ struct ContentView: View {
                     .padding(.bottom)
             }
             .padding()
-            .presentationDetents([.medium])
+            .presentationDetents([.medium, .large])
         }
         .onChange(of: viewModel.currentDate) { _, newValue in
             viewModel.updateData(for: newValue)
