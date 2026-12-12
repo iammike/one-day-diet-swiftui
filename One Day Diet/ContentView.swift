@@ -300,9 +300,11 @@ private struct AdaptiveSheet<SheetContent: View>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: CGSize.self) { $0.size } action: { windowSize = $0 }
+            // Wait for the window size before presenting, and ignore the sheet's own dismissal when it is closing
+            // only to hand over to the card (at launch, or on rotating to landscape) so the card still shows
             .sheet(isPresented: Binding(
-                get: { isPresented && !useCard },
-                set: { isPresented = $0 }
+                get: { isPresented && windowSize != .zero && !useCard },
+                set: { if $0 || !useCard { isPresented = $0 } }
             ), content: sheetContent)
             .overlay {
                 if isPresented && useCard {
