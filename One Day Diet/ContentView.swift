@@ -318,6 +318,7 @@ private struct AdaptiveSheet<SheetContent: View>: ViewModifier {
                         Color.black.opacity(0.5)
                             .ignoresSafeArea()
                             .onTapGesture { isPresented = false }
+                            .accessibilityHidden(true)
                         sheetContent()
                             .frame(maxWidth: 560, maxHeight: fitsContent ? nil : .infinity)
                             .background(.regularMaterial)
@@ -327,6 +328,9 @@ private struct AdaptiveSheet<SheetContent: View>: ViewModifier {
                                     .strokeBorder(Color(.separator), lineWidth: 0.5)
                             )
                             .shadow(radius: 20)
+                            // Behave like a sheet for VoiceOver: keep focus in the card, and let escape close it
+                            .accessibilityAddTraits(.isModal)
+                            .accessibilityAction(.escape) { isPresented = false }
                             .padding(.vertical, 16)
                             .transition(.scale(scale: 0.95).combined(with: .opacity))
                     }

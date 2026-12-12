@@ -266,4 +266,41 @@ final class One_Day_DietTests: XCTestCase {
         let date = Calendar.current.date(from: components)!
         XCTAssertEqual(date.displayLabel, "Fri, Mar 15")
     }
+
+    // MARK: - Changing Days
+
+    func testChangingDayLoadsThatDaysServings() {
+        let vm = ViewModel()
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: Date())!
+        vm.selectedServings[0] = 3
+        vm.saveData(for: yesterday)
+        vm.selectedServings[0] = 1
+        vm.saveData(for: Date())
+
+        vm.currentDate = yesterday
+
+        XCTAssertEqual(vm.selectedServings[0], 3)
+        // Today's entry must not be overwritten by the switch
+        let store = UserDefaults.standard.object(forKey: UserDefaultsKeys.servingsDataStore) as? [String: [Int]]
+        XCTAssertEqual(store?[Date().formattedDate]?[0], 1)
+        XCTAssertEqual(store?[yesterday.formattedDate]?[0], 3)
+    }
+
+    func testChangingDayDoesNotCarryServingsToAnEmptyDay() {
+        let vm = ViewModel()
+        vm.selectedServings[0] = 2
+        vm.saveData(for: Date())
+
+        vm.currentDate = Calendar.current.date(byAdding: .day, value: -1, to: Date())!
+
+        XCTAssertTrue(vm.selectedServings.allSatisfy { $0 == 0 })
+    }
+
+    func testSettingSameDayAtDifferentTimeDoesNotReload() {
+        let vm = ViewModel()
+        vm.selectedServings[0] = 2  // unsaved edit
+        // Same day, different time (start of day plus an hour, so it never crosses midnight)
+        vm.currentDate = Calendar.current.startOfDay(for: vm.currentDate).addingTimeInterval(3600)
+        XCTAssertEqual(vm.selectedServings[0], 2)
+    }
 }
