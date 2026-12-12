@@ -79,6 +79,28 @@ struct ContentView: View {
         }
     }
 
+    @ViewBuilder private var dayControls: some View {
+        let isToday = Calendar.current.isDateInToday(viewModel.currentDate)
+        Button("Previous Day", systemImage: "chevron.left") { changeDate(by: -1) }
+        Button { showDatePickerSheet = true } label: {
+            // The vertical bar is narrow: fall back to a stacked weekday and day when the label doesn't fit
+            ViewThatFits(in: .horizontal) {
+                Text(viewModel.currentDate.displayLabel)
+                    .lineLimit(1)
+                VStack(spacing: 0) {
+                    Text(viewModel.currentDate, format: .dateTime.weekday(.abbreviated))
+                        .font(.caption2)
+                        .textCase(.uppercase)
+                    Text(viewModel.currentDate, format: .dateTime.day())
+                        .font(.headline)
+                }
+            }
+        }
+        .accessibilityLabel(viewModel.currentDate.displayLabel)
+        Button("Next Day", systemImage: "chevron.right") { changeDate(by: 1) }
+            .disabled(isToday)
+    }
+
     var body: some View {
         NavigationStack {
             content
@@ -94,7 +116,7 @@ struct ContentView: View {
                     }
                 }
                 #endif
-                .systemBarsMenu { menuButton }
+                .systemBars(menu: { menuButton }, dayControls: { dayControls })
         }
     }
 
@@ -102,33 +124,8 @@ struct ContentView: View {
         VStack {
             // Animated container: slides in/out when date changes
             VStack {
-                // Header: swipe gesture lives here only
+                // Header: swipe gesture lives here only (day controls are in the toolbar)
                 VStack {
-                    HStack {
-                        Button(action: { changeDate(by: -1) }) {
-                            Image(systemName: "arrow.left")
-                                .opacity(0.9)
-                        }.padding()
-
-                        Button(action: { showDatePickerSheet = true }) {
-                            Text(viewModel.currentDate.displayLabel)
-                                .font(.body)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(Color(.secondarySystemFill))
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                        }
-                        .foregroundStyle(.primary)
-
-                        Button(action: { changeDate(by: 1) }) {
-                            Image(systemName: "arrow.right")
-                                .opacity(Calendar.current.isDateInToday(viewModel.currentDate) ? 0 : 0.9)
-                        }
-                        .disabled(Calendar.current.isDateInToday(viewModel.currentDate))
-                        .padding()
-                    }
-                    .padding(.bottom, 10)
-
                     Text("Total Score: \(viewModel.calculateTotalScore())")
                         .font(.title)
                 }
@@ -234,10 +231,11 @@ struct ContentView: View {
     }
 }
 
-/// Puts the menu in the navigation bar, or in the system's vertical bar where there is one
-/// (iOS 27.1+, e.g. the iPhone Duo's status column).
-private struct SystemBarsMenu<Menu: View>: ViewModifier {
+/// Puts the menu in the navigation bar and the day controls in the bottom toolbar. Where the system
+/// shows a vertical bar (iOS 27.1+, e.g. the iPhone Duo's status column) both move into it.
+private struct SystemBars<Menu: View, DayControls: View>: ViewModifier {
     @ViewBuilder var menu: () -> Menu
+    @ViewBuilder var dayControls: () -> DayControls
 
     func body(content: Content) -> some View {
         if #available(iOS 27.1, *) {
@@ -245,11 +243,14 @@ private struct SystemBarsMenu<Menu: View>: ViewModifier {
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing, content: menu)
                         .axisBehavior(.verticalPreferred)
+                    ToolbarItemGroup(placement: .bottomBar, content: dayControls)
+                        .axisBehavior(.verticalPreferred)
                 }
         } else {
             content
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing, content: menu)
+                    ToolbarItemGroup(placement: .bottomBar, content: dayControls)
                 }
         }
     }
@@ -299,8 +300,11 @@ private struct AdaptiveSheet<SheetContent: View>: ViewModifier {
 }
 
 extension View {
-    func systemBarsMenu<Menu: View>(@ViewBuilder menu: @escaping () -> Menu) -> some View {
-        modifier(SystemBarsMenu(menu: menu))
+    func systemBars<Menu: View, DayControls: View>(
+        @ViewBuilder menu: @escaping () -> Menu,
+        @ViewBuilder dayControls: @escaping () -> DayControls
+    ) -> some View {
+        modifier(SystemBars(menu: menu, dayControls: dayControls))
     }
 
     func adaptiveSheet<Content: View>(isPresented: Binding<Bool>, fitsContent: Bool = false, @ViewBuilder content: @escaping () -> Content) -> some View {
