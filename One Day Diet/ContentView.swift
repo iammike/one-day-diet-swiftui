@@ -13,6 +13,7 @@ struct ContentView: View {
     @State private var showFaqSheet = false
     @State private var showStatsSheet = false
     @State private var showDatePickerSheet = false
+    @State private var datePickerSheetHeight: CGFloat = 0
     @AppStorage(UserDefaultsKeys.showMacros) private var showMacros = false
     @AppStorage(UserDefaultsKeys.colorSchemePreference) private var colorSchemeRawValue: String = AppColorScheme.system.rawValue
     @State private var showVersionAlert = false
@@ -174,7 +175,10 @@ struct ContentView: View {
                     .padding(.bottom)
             }
             .padding()
-            .presentationDetents([.medium, .large])
+            // Fit the sheet to the calendar so it isn't clipped on short windows (e.g. iPhone Duo inner display in landscape)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { datePickerSheetHeight = $0 }
+            .presentationDetents(datePickerSheetHeight > 0 ? [.height(datePickerSheetHeight)] : [.medium])
         }
         .onChange(of: viewModel.currentDate) { _, newValue in
             viewModel.updateData(for: newValue)
