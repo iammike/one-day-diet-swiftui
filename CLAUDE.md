@@ -21,6 +21,16 @@ xcodebuild -project "One Day Diet.xcodeproj" -scheme "One Day Diet" -destination
 xcodebuild -project "One Day Diet.xcodeproj" -scheme "One Day Diet" -destination "generic/platform=iOS Simulator" test
 ```
 
+Before a release, run all tests (unit and UI) on one iPhone, one iPad and the iPhone Duo. Each `-destination` adds a device and they run in parallel; any current iPhone and iPad simulator will do:
+```bash
+xcodebuild -project "One Day Diet.xcodeproj" -scheme "One Day Diet" \
+  -destination "platform=iOS Simulator,name=iPhone 18 Pro" \
+  -destination "platform=iOS Simulator,name=iPad mini (A17 Pro)" \
+  -destination "platform=iOS Simulator,name=iPhone Duo" \
+  test
+```
+The UI tests (`One Day DietUITests`) check day changes (buttons and swipes), that servings stay with their day, and that What's New, the calendar, FAQ and Stats fit on screen in portrait, landscape and at the largest text size. Find elements by the accessibility identifiers `currentDate`, `totalScore` and `servingsList`, and by the button labels "More", "Previous Day" and "Next Day".
+
 ## Architecture
 
 **Pattern**: MVVM with SwiftUI

@@ -34,15 +34,19 @@ struct WhatsNewAlert {
 struct WhatsNewView: View {
     let title: String
     var dismissAction: () -> Void
-    @State private var contentHeight: CGFloat = 0
+    @State private var headerHeight: CGFloat = 0
+    @State private var itemsHeight: CGFloat = 0
 
     var body: some View {
         // A plain header instead of a NavigationStack, so the view has a natural height and the sheet or
-        // centered card can fit it rather than filling the screen
-        VStack(alignment: .leading, spacing: 20) {
+        // centered card can fit it rather than filling the screen. The header stays put and the items
+        // scroll when they don't fit, such as at the largest text sizes.
+        VStack(spacing: 0) {
             ZStack {
                 Text(title)
                     .font(.headline)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 80)
                 HStack {
                     Spacer()
                     Button("Done") { dismissAction() }
@@ -51,21 +55,32 @@ struct WhatsNewView: View {
                         .buttonBorderShape(.capsule)
                 }
             }
-            ForEach(WhatsNewAlert.items, id: \.text) { item in
-                HStack(alignment: .top, spacing: 14) {
-                    Text(item.emoji)
-                        .font(.title2)
-                        .frame(width: 56, alignment: .center)
-                    Text(item.text)
-                        .font(.body)
-                        .fixedSize(horizontal: false, vertical: true)
+            .padding([.horizontal, .top])
+            .padding(.bottom, 20)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    ForEach(WhatsNewAlert.items, id: \.text) { item in
+                        HStack(alignment: .top, spacing: 14) {
+                            Text(item.emoji)
+                                .font(.title2)
+                                .frame(width: 56, alignment: .center)
+                            Text(item.text)
+                                .font(.body)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal)
+                .padding(.bottom, 24)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { itemsHeight = $0 }
             }
+            .scrollBounceBehavior(.basedOnSize)
+            // No taller than the items, so the card and sheet hug the content when it fits
+            .frame(maxHeight: itemsHeight > 0 ? itemsHeight : nil)
         }
-        .padding()
-        .padding(.bottom, 8)
-        .fixedSize(horizontal: false, vertical: true)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
-        .presentationDetents(contentHeight > 0 ? [.height(contentHeight)] : [.medium])
+        .presentationDetents(itemsHeight > 0 ? [.height(headerHeight + itemsHeight)] : [.medium])
     }
 }

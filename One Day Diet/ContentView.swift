@@ -13,7 +13,8 @@ struct ContentView: View {
     @State private var showFaqSheet = false
     @State private var showStatsSheet = false
     @State private var showDatePickerSheet = false
-    @State private var datePickerSheetHeight: CGFloat = 0
+    @State private var calendarHeight: CGFloat = 0
+    @State private var calendarDoneHeight: CGFloat = 0
     @AppStorage(UserDefaultsKeys.showMacros) private var showMacros = false
     @AppStorage(UserDefaultsKeys.colorSchemePreference) private var colorSchemeRawValue: String = AppColorScheme.system.rawValue
     @State private var showVersionAlert = false
@@ -88,6 +89,7 @@ struct ContentView: View {
             DayLabel(date: viewModel.currentDate)
         }
         .accessibilityLabel(viewModel.currentDate.displayLabel)
+        .accessibilityIdentifier("currentDate")
         Button("Next Day", systemImage: "chevron.right") { changeDate(by: 1) }
             .disabled(isToday)
     }
@@ -111,17 +113,23 @@ struct ContentView: View {
         }
         // Presented over the whole navigation stack, so centered cards cover the title and vertical bars too
         .adaptiveSheet(isPresented: $showDatePickerSheet, fitsContent: true) {
-            VStack(spacing: 20) {
-                DatePicker("Select Date", selection: $viewModel.currentDate, in: ...Date(), displayedComponents: .date)
-                    .datePickerStyle(.graphical)
+            // Fit the sheet or card to the calendar. Done stays put and the calendar scrolls when it doesn't
+            // fit, such as on a landscape iPhone at the largest text sizes.
+            VStack(spacing: 0) {
+                ScrollView {
+                    DatePicker("Select Date", selection: $viewModel.currentDate, in: ...Date(), displayedComponents: .date)
+                        .datePickerStyle(.graphical)
+                        .padding([.horizontal, .top])
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { calendarHeight = $0 }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(maxHeight: calendarHeight > 0 ? calendarHeight : nil)
                 Button("Done") { showDatePickerSheet = false }
-                    .padding(.bottom)
+                    .padding(.top, 20)
+                    .padding(.bottom, 32)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { calendarDoneHeight = $0 }
             }
-            .padding()
-            // Fit the sheet to the calendar so it isn't clipped on short windows (e.g. iPhone Duo inner display in landscape)
-            .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { datePickerSheetHeight = $0 }
-            .presentationDetents(datePickerSheetHeight > 0 ? [.height(datePickerSheetHeight)] : [.medium])
+            .presentationDetents(calendarHeight > 0 ? [.height(calendarHeight + calendarDoneHeight)] : [.medium])
         }
         .adaptiveSheet(isPresented: $showVersionAlert, fitsContent: true) {
             WhatsNewView(title: whatsNewAlert.versionTitle) {
@@ -153,6 +161,7 @@ struct ContentView: View {
             .font(.title)
             .padding(.top, 8)
             .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("totalScore")
 
             // Only the table slides in and out when the date changes
             VStack(spacing: 0) {
@@ -178,6 +187,7 @@ struct ContentView: View {
                 }
                 // Same gap below the score as above it, instead of the list's default top margin
                 .contentMargins(.top, 16, for: .scrollContent)
+                .accessibilityIdentifier("servingsList")
             }
             // Use wide windows (iPhone Duo inner display, landscape) but keep rows readable on iPad
             .frame(maxWidth: 1000)
