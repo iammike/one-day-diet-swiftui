@@ -167,7 +167,7 @@ struct ContentView: View {
                 removal: .move(edge: swipeInsertEdge == .trailing ? .leading : .trailing)
             ))
         }
-        .sheet(isPresented: $showDatePickerSheet) {
+        .adaptiveSheet(isPresented: $showDatePickerSheet, fitsContent: true) {
             VStack(spacing: 20) {
                 DatePicker("Select Date", selection: $viewModel.currentDate, in: ...Date(), displayedComponents: .date)
                     .datePickerStyle(.graphical)
@@ -194,7 +194,7 @@ struct ContentView: View {
             }
             #endif
         }
-        .sheet(isPresented: $showVersionAlert) {
+        .adaptiveSheet(isPresented: $showVersionAlert) {
             WhatsNewView(title: whatsNewAlert.versionTitle) {
                 showVersionAlert = false
             }
@@ -207,12 +207,12 @@ struct ContentView: View {
         } message: {
             Text("This will reset all application data. Are you sure?")
         }
-        .sheet(isPresented: $showFaqSheet) {
+        .adaptiveSheet(isPresented: $showFaqSheet) {
             FaqView() {
                 showFaqSheet = false
             }
         }
-        .sheet(isPresented: $showStatsSheet) {
+        .adaptiveSheet(isPresented: $showStatsSheet) {
             StatsView(viewModel: viewModel) {
                 showStatsSheet = false
             }
@@ -233,6 +233,55 @@ struct ContentView: View {
             }
         }
         .preferredColorScheme(AppColorScheme(rawValue: colorSchemeRawValue)?.colorScheme)
+    }
+}
+
+/// On iPhone windows wider than they are tall (iPhone Duo inner display, landscape) iOS pins sheets
+/// to the leading edge. There we show a centered card instead; everywhere else it's a normal sheet.
+private struct AdaptiveSheet<SheetContent: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    var fitsContent: Bool
+    @ViewBuilder var sheetContent: () -> SheetContent
+    @State private var windowSize: CGSize = .zero
+
+    private var useCard: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone && windowSize.width > windowSize.height
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { windowSize = $0 }
+            .sheet(isPresented: Binding(
+                get: { isPresented && !useCard },
+                set: { isPresented = $0 }
+            ), content: sheetContent)
+            .overlay {
+                if isPresented && useCard {
+                    ZStack {
+                        Color.black.opacity(0.5)
+                            .ignoresSafeArea()
+                            .onTapGesture { isPresented = false }
+                        sheetContent()
+                            .frame(maxWidth: 560, maxHeight: fitsContent ? nil : .infinity)
+                            .background(.regularMaterial)
+                            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                                    .strokeBorder(Color(.separator), lineWidth: 0.5)
+                            )
+                            .shadow(radius: 20)
+                            .padding(.vertical, 16)
+                            .transition(.scale(scale: 0.95).combined(with: .opacity))
+                    }
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: isPresented && useCard)
+    }
+}
+
+extension View {
+    func adaptiveSheet<Content: View>(isPresented: Binding<Bool>, fitsContent: Bool = false, @ViewBuilder content: @escaping () -> Content) -> some View {
+        modifier(AdaptiveSheet(isPresented: isPresented, fitsContent: fitsContent, sheetContent: content))
     }
 }
 
