@@ -11,10 +11,10 @@ struct WhatsNewAlert {
     private let currentVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unknown"
 
     static let items: [(emoji: String, text: String)] = [
-        ("👈👉", "Swipe left or right on the date area to change days."),
-        ("📳", "Shake your phone to undo the last serving change."),
-        ("📊", "Tap the menu to view your score history and food group trends."),
-        ("🌙", "Choose your appearance in the menu: System, Light, or Dark.")
+        ("📱", "Turn your phone sideways: One Day Diet now works in landscape, with a wider list."),
+        ("📖", "On iPhone Duo, the menu and day controls sit in the side bar, open or closed."),
+        ("📅", "Use the arrows beside the date to change days, or tap the date to pick one."),
+        ("👈👉", "You can still swipe left or right on the score to change days.")
     ]
 
     var versionTitle: String { "What's New in \(currentVersion)?" }
