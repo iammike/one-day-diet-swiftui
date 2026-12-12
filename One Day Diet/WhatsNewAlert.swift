@@ -12,7 +12,7 @@ struct WhatsNewAlert {
 
     static let items: [(emoji: String, text: String)] = [
         ("📱", "Turn your phone sideways: One Day Diet now works in landscape, with a wider list."),
-        ("📖", "On iPhone Duo, the menu and day controls sit in the side bar, open or closed."),
+        ("📖", "iPhone Duo support: One Day Diet fits both the cover screen and the open screen."),
         ("📅", "Use the arrows beside the date to change days, or tap the date to pick one."),
         ("👈👉", "You can still swipe left or right on the score to change days.")
     ]
