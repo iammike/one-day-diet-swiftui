@@ -278,9 +278,20 @@ private struct VerticalBarAwareDayLabel: View {
 
 /// Puts the menu in the navigation bar and the day controls in the bottom toolbar. Where the system
 /// shows a vertical bar (iOS 27.1+, e.g. the iPhone Duo's status column) both move into it.
+/// On iPad the day controls sit at the leading end of the navigation bar instead, like Calendar's;
+/// SwiftUI's bottom bar on iPad also logs a runtime warning about the view hierarchy.
 private struct SystemBars<Menu: View, DayControls: View>: ViewModifier {
     @ViewBuilder var menu: () -> Menu
     @ViewBuilder var dayControls: () -> DayControls
+
+    private var dayControlsPlacement: ToolbarItemPlacement {
+        #if targetEnvironment(macCatalyst)
+        // The Mac app runs as a scaled iPad app, but its window is phone-narrow; keep the bottom bar there
+        return .bottomBar
+        #else
+        return UIDevice.current.userInterfaceIdiom == .pad ? .topBarLeading : .bottomBar
+        #endif
+    }
 
     func body(content: Content) -> some View {
         if #available(iOS 27.1, *) {
@@ -288,14 +299,14 @@ private struct SystemBars<Menu: View, DayControls: View>: ViewModifier {
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing, content: menu)
                         .axisBehavior(.verticalPreferred)
-                    ToolbarItemGroup(placement: .bottomBar, content: dayControls)
+                    ToolbarItemGroup(placement: dayControlsPlacement, content: dayControls)
                         .axisBehavior(.verticalPreferred)
                 }
         } else {
             content
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing, content: menu)
-                    ToolbarItemGroup(placement: .bottomBar, content: dayControls)
+                    ToolbarItemGroup(placement: dayControlsPlacement, content: dayControls)
                 }
         }
     }

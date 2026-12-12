@@ -45,7 +45,9 @@ final class One_Day_DietUITests: XCTestCase {
     private func dismissSystemInterruptions() {
         let tipContinue = app.buttons["Continue"]
         if tipContinue.waitForExistence(timeout: 1) { tipContinue.tap() }
-        if app.keyboards.firstMatch.exists { app.keyboards.buttons["Return"].firstMatch.tap() }
+        // Only when the key can be tapped; a failed tap would fail the test over something outside the app
+        let returnKey = app.keyboards.buttons["Return"].firstMatch
+        if app.keyboards.firstMatch.exists, returnKey.isHittable { returnKey.tap() }
     }
 
     /// Opens the More menu and picks the item whose label contains the given text
