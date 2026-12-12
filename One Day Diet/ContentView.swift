@@ -83,18 +83,7 @@ struct ContentView: View {
         let isToday = Calendar.current.isDateInToday(viewModel.currentDate)
         Button("Previous Day", systemImage: "chevron.left") { changeDate(by: -1) }
         Button { showDatePickerSheet = true } label: {
-            // The vertical bar is narrow: fall back to a stacked weekday and day when the label doesn't fit
-            ViewThatFits(in: .horizontal) {
-                Text(viewModel.currentDate.displayLabel)
-                    .lineLimit(1)
-                VStack(spacing: 0) {
-                    Text(viewModel.currentDate, format: .dateTime.weekday(.abbreviated))
-                        .font(.caption2)
-                        .textCase(.uppercase)
-                    Text(viewModel.currentDate, format: .dateTime.day())
-                        .font(.headline)
-                }
-            }
+            DayLabel(date: viewModel.currentDate)
         }
         .accessibilityLabel(viewModel.currentDate.displayLabel)
         Button("Next Day", systemImage: "chevron.right") { changeDate(by: 1) }
@@ -228,6 +217,40 @@ struct ContentView: View {
             }
         }
         .preferredColorScheme(AppColorScheme(rawValue: colorSchemeRawValue)?.colorScheme)
+    }
+}
+
+/// The date button's label: the full label ("Today", "Wed, Dec 9") in horizontal bars, and a compact
+/// stacked weekday and day in the narrow vertical bar (iOS 27.1+, e.g. the iPhone Duo).
+private struct DayLabel: View {
+    let date: Date
+
+    var body: some View {
+        if #available(iOS 27.1, *) {
+            VerticalBarAwareDayLabel(date: date)
+        } else {
+            Text(date.displayLabel)
+        }
+    }
+}
+
+@available(iOS 27.1, *)
+private struct VerticalBarAwareDayLabel: View {
+    @Environment(\.toolbarVerticalEdge) private var verticalEdge
+    let date: Date
+
+    var body: some View {
+        if verticalEdge != nil {
+            VStack(spacing: 0) {
+                Text(date, format: .dateTime.weekday(.abbreviated))
+                    .font(.caption2.weight(.semibold))
+                    .textCase(.uppercase)
+                Text(date, format: .dateTime.day())
+                    .font(.headline)
+            }
+        } else {
+            Text(date.displayLabel)
+        }
     }
 }
 
