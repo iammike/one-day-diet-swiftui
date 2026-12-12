@@ -92,30 +92,31 @@ struct ContentView: View {
 
     private var content: some View {
         VStack {
-            ZStack {
-                HStack {
-                #if !targetEnvironment(macCatalyst)
-                    Text("One Day Diet")
-                        .font(.largeTitle)
-                        .fontWeight(.bold)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                #endif
-                }
+            // With a vertical bar, the title and menu live in the system bars instead (see VerticalBarMenu)
+            if !hasVerticalBar {
+                ZStack {
+                    HStack {
+                    #if !targetEnvironment(macCatalyst)
+                        Text("One Day Diet")
+                            .font(.largeTitle)
+                            .fontWeight(.bold)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    #endif
+                    }
 
-                HStack {
-                    Spacer()
-                    if !hasVerticalBar {
+                    HStack {
+                        Spacer()
                         menuButton
                     }
+                    #if !targetEnvironment(macCatalyst)
+                    .padding(.trailing, 36)
+                    #endif
                 }
-                #if !targetEnvironment(macCatalyst)
-                .padding(.trailing, 36)
+                #if targetEnvironment(macCatalyst)
+                .padding()
                 #endif
+                .animation(nil, value: viewModel.currentDate)
             }
-            #if targetEnvironment(macCatalyst)
-            .padding()
-            #endif
-            .animation(nil, value: viewModel.currentDate)
 
             // Animated container: slides in/out when date changes
             VStack {
@@ -252,7 +253,8 @@ struct ContentView: View {
 }
 
 /// Puts the menu in the system's vertical bar (iOS 27.1+, e.g. the iPhone Duo's status column) when there
-/// is one. Elsewhere the navigation bar stays hidden and the menu stays in the app's own header.
+/// is one, with the app title in the navigation bar. Elsewhere the navigation bar stays hidden and the
+/// title and menu stay in the app's own header.
 private struct VerticalBarMenu<Menu: View>: ViewModifier {
     @Binding var hasVerticalBar: Bool
     @ViewBuilder var menu: () -> Menu
@@ -261,6 +263,8 @@ private struct VerticalBarMenu<Menu: View>: ViewModifier {
         if #available(iOS 27.1, *) {
             content
                 .background(VerticalBarEdgeReader(hasVerticalBar: $hasVerticalBar))
+                .navigationTitle(hasVerticalBar ? "One Day Diet" : "")
+                .navigationBarTitleDisplayMode(.large)
                 .toolbar {
                     if hasVerticalBar {
                         ToolbarItem(placement: .topBarTrailing, content: menu)
