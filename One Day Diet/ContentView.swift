@@ -14,8 +14,6 @@ struct ContentView: View {
     @State private var showStatsSheet = false
     @State private var showDatePickerSheet = false
     @State private var datePickerSheetHeight: CGFloat = 0
-    /// True when the system shows a vertical bar (the iPhone Duo's status column); the menu moves into it.
-    @State private var hasVerticalBar = false
     @AppStorage(UserDefaultsKeys.showMacros) private var showMacros = false
     @AppStorage(UserDefaultsKeys.colorSchemePreference) private var colorSchemeRawValue: String = AppColorScheme.system.rawValue
     @State private var showVersionAlert = false
@@ -77,47 +75,31 @@ struct ContentView: View {
             Button("🧼 Clear Visible Data", action: { viewModel.resetServings(for: viewModel.currentDate) })
             Button("💣 Clear All Data") { showResetAlert = true }
         } label: {
-            Image(systemName: "ellipsis.circle")
-                .font(.title2)
-                .opacity(0.9)
+            Label("More", systemImage: "ellipsis")
         }
     }
 
     var body: some View {
         NavigationStack {
             content
-                .verticalBarMenu(hasVerticalBar: $hasVerticalBar) { menuButton }
+                #if !targetEnvironment(macCatalyst)
+                .navigationTitle("One Day Diet")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    // Large titles are always leading-aligned; keep the app's big centered title in the bar instead
+                    ToolbarItem(placement: .principal) {
+                        Text("One Day Diet")
+                            .font(.largeTitle)
+                            .fontWeight(.bold)
+                    }
+                }
+                #endif
+                .systemBarsMenu { menuButton }
         }
     }
 
     private var content: some View {
         VStack {
-            // With a vertical bar, the title and menu live in the system bars instead (see VerticalBarMenu)
-            if !hasVerticalBar {
-                ZStack {
-                    HStack {
-                    #if !targetEnvironment(macCatalyst)
-                        Text("One Day Diet")
-                            .font(.largeTitle)
-                            .fontWeight(.bold)
-                            .frame(maxWidth: .infinity, alignment: .center)
-                    #endif
-                    }
-
-                    HStack {
-                        Spacer()
-                        menuButton
-                    }
-                    #if !targetEnvironment(macCatalyst)
-                    .padding(.trailing, 36)
-                    #endif
-                }
-                #if targetEnvironment(macCatalyst)
-                .padding()
-                #endif
-                .animation(nil, value: viewModel.currentDate)
-            }
-
             // Animated container: slides in/out when date changes
             VStack {
                 // Header: swipe gesture lives here only
@@ -252,42 +234,24 @@ struct ContentView: View {
     }
 }
 
-/// Puts the menu in the system's vertical bar (iOS 27.1+, e.g. the iPhone Duo's status column) when there
-/// is one, with the app title in the navigation bar. Elsewhere the navigation bar stays hidden and the
-/// title and menu stay in the app's own header.
-private struct VerticalBarMenu<Menu: View>: ViewModifier {
-    @Binding var hasVerticalBar: Bool
+/// Puts the menu in the navigation bar, or in the system's vertical bar where there is one
+/// (iOS 27.1+, e.g. the iPhone Duo's status column).
+private struct SystemBarsMenu<Menu: View>: ViewModifier {
     @ViewBuilder var menu: () -> Menu
 
     func body(content: Content) -> some View {
         if #available(iOS 27.1, *) {
             content
-                .background(VerticalBarEdgeReader(hasVerticalBar: $hasVerticalBar))
-                .navigationTitle(hasVerticalBar ? "One Day Diet" : "")
-                .navigationBarTitleDisplayMode(.large)
                 .toolbar {
-                    if hasVerticalBar {
-                        ToolbarItem(placement: .topBarTrailing, content: menu)
-                            .axisBehavior(.verticalPreferred)
-                    }
+                    ToolbarItem(placement: .topBarTrailing, content: menu)
+                        .axisBehavior(.verticalPreferred)
                 }
-                // The vertical bar hosts navigation bar items, so the bar must stay visible when it's present
-                .toolbar(hasVerticalBar ? .automatic : .hidden, for: .navigationBar)
         } else {
             content
-                .toolbar(.hidden, for: .navigationBar)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing, content: menu)
+                }
         }
-    }
-}
-
-@available(iOS 27.1, *)
-private struct VerticalBarEdgeReader: View {
-    @Environment(\.toolbarVerticalEdge) private var verticalEdge
-    @Binding var hasVerticalBar: Bool
-
-    var body: some View {
-        Color.clear
-            .onChange(of: verticalEdge != nil, initial: true) { _, present in hasVerticalBar = present }
     }
 }
 
@@ -335,8 +299,8 @@ private struct AdaptiveSheet<SheetContent: View>: ViewModifier {
 }
 
 extension View {
-    func verticalBarMenu<Menu: View>(hasVerticalBar: Binding<Bool>, @ViewBuilder menu: @escaping () -> Menu) -> some View {
-        modifier(VerticalBarMenu(hasVerticalBar: hasVerticalBar, menu: menu))
+    func systemBarsMenu<Menu: View>(@ViewBuilder menu: @escaping () -> Menu) -> some View {
+        modifier(SystemBarsMenu(menu: menu))
     }
 
     func adaptiveSheet<Content: View>(isPresented: Binding<Bool>, fitsContent: Bool = false, @ViewBuilder content: @escaping () -> Content) -> some View {
