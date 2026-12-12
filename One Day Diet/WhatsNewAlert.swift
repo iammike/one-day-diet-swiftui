@@ -34,32 +34,38 @@ struct WhatsNewAlert {
 struct WhatsNewView: View {
     let title: String
     var dismissAction: () -> Void
+    @State private var contentHeight: CGFloat = 0
 
     var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 20) {
-                ForEach(WhatsNewAlert.items, id: \.text) { item in
-                    HStack(alignment: .top, spacing: 14) {
-                        Text(item.emoji)
-                            .font(.title2)
-                            .frame(width: 40, alignment: .center)
-                        Text(item.text)
-                            .font(.body)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                Spacer()
-            }
-            .padding(.horizontal)
-            .padding(.top, 8)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+        // A plain header instead of a NavigationStack, so the view has a natural height and the sheet or
+        // centered card can fit it rather than filling the screen
+        VStack(alignment: .leading, spacing: 20) {
+            ZStack {
+                Text(title)
+                    .font(.headline)
+                HStack {
+                    Spacer()
                     Button("Done") { dismissAction() }
+                        .fontWeight(.semibold)
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                }
+            }
+            ForEach(WhatsNewAlert.items, id: \.text) { item in
+                HStack(alignment: .top, spacing: 14) {
+                    Text(item.emoji)
+                        .font(.title2)
+                        .frame(width: 56, alignment: .center)
+                    Text(item.text)
+                        .font(.body)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
-        .presentationDetents([.medium])
+        .padding()
+        .padding(.bottom, 8)
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+        .presentationDetents(contentHeight > 0 ? [.height(contentHeight)] : [.medium])
     }
 }

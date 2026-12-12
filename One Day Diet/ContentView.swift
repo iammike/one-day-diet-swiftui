@@ -107,6 +107,35 @@ struct ContentView: View {
                 #endif
                 .systemBars(menu: { menuButton }, dayControls: { dayControls })
         }
+        // Presented over the whole navigation stack, so centered cards cover the title and vertical bars too
+        .adaptiveSheet(isPresented: $showDatePickerSheet, fitsContent: true) {
+            VStack(spacing: 20) {
+                DatePicker("Select Date", selection: $viewModel.currentDate, in: ...Date(), displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                Button("Done") { showDatePickerSheet = false }
+                    .padding(.bottom)
+            }
+            .padding()
+            // Fit the sheet to the calendar so it isn't clipped on short windows (e.g. iPhone Duo inner display in landscape)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { datePickerSheetHeight = $0 }
+            .presentationDetents(datePickerSheetHeight > 0 ? [.height(datePickerSheetHeight)] : [.medium])
+        }
+        .adaptiveSheet(isPresented: $showVersionAlert, fitsContent: true) {
+            WhatsNewView(title: whatsNewAlert.versionTitle) {
+                showVersionAlert = false
+            }
+        }
+        .adaptiveSheet(isPresented: $showFaqSheet) {
+            FaqView() {
+                showFaqSheet = false
+            }
+        }
+        .adaptiveSheet(isPresented: $showStatsSheet) {
+            StatsView(viewModel: viewModel) {
+                showStatsSheet = false
+            }
+        }
     }
 
     private var content: some View {
@@ -156,19 +185,6 @@ struct ContentView: View {
         }
         // One background for header and list, so the score doesn't sit in a band of its own
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
-        .adaptiveSheet(isPresented: $showDatePickerSheet, fitsContent: true) {
-            VStack(spacing: 20) {
-                DatePicker("Select Date", selection: $viewModel.currentDate, in: ...Date(), displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-                Button("Done") { showDatePickerSheet = false }
-                    .padding(.bottom)
-            }
-            .padding()
-            // Fit the sheet to the calendar so it isn't clipped on short windows (e.g. iPhone Duo inner display in landscape)
-            .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { datePickerSheetHeight = $0 }
-            .presentationDetents(datePickerSheetHeight > 0 ? [.height(datePickerSheetHeight)] : [.medium])
-        }
         .onChange(of: viewModel.currentDate) { _, newValue in
             viewModel.updateData(for: newValue)
         }
@@ -183,11 +199,6 @@ struct ContentView: View {
             }
             #endif
         }
-        .adaptiveSheet(isPresented: $showVersionAlert) {
-            WhatsNewView(title: whatsNewAlert.versionTitle) {
-                showVersionAlert = false
-            }
-        }
         .alert("Warning", isPresented: $showResetAlert) {
             Button("Reset", role: .destructive) {
                 viewModel.clearAllData()
@@ -195,16 +206,6 @@ struct ContentView: View {
             Button("Cancel", role: .cancel) { }
         } message: {
             Text("This will reset all application data. Are you sure?")
-        }
-        .adaptiveSheet(isPresented: $showFaqSheet) {
-            FaqView() {
-                showFaqSheet = false
-            }
-        }
-        .adaptiveSheet(isPresented: $showStatsSheet) {
-            StatsView(viewModel: viewModel) {
-                showStatsSheet = false
-            }
         }
         .onShake {
             viewModel.undoLastChange(for: viewModel.currentDate)
