@@ -14,6 +14,8 @@ struct ContentView: View {
     @State private var showStatsSheet = false
     @State private var showDatePickerSheet = false
     @State private var datePickerSheetHeight: CGFloat = 0
+    /// True when the system shows a vertical bar (the iPhone Duo's status column); the menu moves into it.
+    @State private var hasVerticalBar = false
     @AppStorage(UserDefaultsKeys.showMacros) private var showMacros = false
     @AppStorage(UserDefaultsKeys.colorSchemePreference) private var colorSchemeRawValue: String = AppColorScheme.system.rawValue
     @State private var showVersionAlert = false
@@ -49,7 +51,46 @@ struct ContentView: View {
             }
     }
 
+    private var menuButton: some View {
+        Menu {
+            Button("📊 Stats") { showStatsSheet = true }
+            Button("🙋 FAQ / About") { showFaqSheet = true }
+            Button("😎 What's New?") { showVersionAlert = true }
+            Divider()
+            Button(showMacros ? "🧪 Hide Macro Tracking " : "🧪 Show Macro Tracking") {
+                showMacros.toggle()
+            }
+            Menu("🌙 Appearance") {
+                ForEach(AppColorScheme.allCases, id: \.rawValue) { scheme in
+                    Button {
+                        colorSchemeRawValue = scheme.rawValue
+                    } label: {
+                        if colorSchemeRawValue == scheme.rawValue {
+                            Label(scheme.rawValue, systemImage: "checkmark")
+                        } else {
+                            Text(scheme.rawValue)
+                        }
+                    }
+                }
+            }
+            Divider()
+            Button("🧼 Clear Visible Data", action: { viewModel.resetServings(for: viewModel.currentDate) })
+            Button("💣 Clear All Data") { showResetAlert = true }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .font(.title2)
+                .opacity(0.9)
+        }
+    }
+
     var body: some View {
+        NavigationStack {
+            content
+                .verticalBarMenu(hasVerticalBar: $hasVerticalBar) { menuButton }
+        }
+    }
+
+    private var content: some View {
         VStack {
             ZStack {
                 HStack {
@@ -63,34 +104,8 @@ struct ContentView: View {
 
                 HStack {
                     Spacer()
-                    Menu {
-                        Button("📊 Stats") { showStatsSheet = true }
-                        Button("🙋 FAQ / About") { showFaqSheet = true }
-                        Button("😎 What's New?") { showVersionAlert = true }
-                        Divider()
-                        Button(showMacros ? "🧪 Hide Macro Tracking " : "🧪 Show Macro Tracking") {
-                            showMacros.toggle()
-                        }
-                        Menu("🌙 Appearance") {
-                            ForEach(AppColorScheme.allCases, id: \.rawValue) { scheme in
-                                Button {
-                                    colorSchemeRawValue = scheme.rawValue
-                                } label: {
-                                    if colorSchemeRawValue == scheme.rawValue {
-                                        Label(scheme.rawValue, systemImage: "checkmark")
-                                    } else {
-                                        Text(scheme.rawValue)
-                                    }
-                                }
-                            }
-                        }
-                        Divider()
-                        Button("🧼 Clear Visible Data", action: { viewModel.resetServings(for: viewModel.currentDate) })
-                        Button("💣 Clear All Data") { showResetAlert = true }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.title2)
-                            .opacity(0.9)
+                    if !hasVerticalBar {
+                        menuButton
                     }
                 }
                 #if !targetEnvironment(macCatalyst)
@@ -236,6 +251,42 @@ struct ContentView: View {
     }
 }
 
+/// Puts the menu in the system's vertical bar (iOS 27.1+, e.g. the iPhone Duo's status column) when there
+/// is one. Elsewhere the navigation bar stays hidden and the menu stays in the app's own header.
+private struct VerticalBarMenu<Menu: View>: ViewModifier {
+    @Binding var hasVerticalBar: Bool
+    @ViewBuilder var menu: () -> Menu
+
+    func body(content: Content) -> some View {
+        if #available(iOS 27.1, *) {
+            content
+                .background(VerticalBarEdgeReader(hasVerticalBar: $hasVerticalBar))
+                .toolbar {
+                    if hasVerticalBar {
+                        ToolbarItem(placement: .topBarTrailing, content: menu)
+                            .axisBehavior(.verticalPreferred)
+                    }
+                }
+                // The vertical bar hosts navigation bar items, so the bar must stay visible when it's present
+                .toolbar(hasVerticalBar ? .automatic : .hidden, for: .navigationBar)
+        } else {
+            content
+                .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+}
+
+@available(iOS 27.1, *)
+private struct VerticalBarEdgeReader: View {
+    @Environment(\.toolbarVerticalEdge) private var verticalEdge
+    @Binding var hasVerticalBar: Bool
+
+    var body: some View {
+        Color.clear
+            .onChange(of: verticalEdge != nil, initial: true) { _, present in hasVerticalBar = present }
+    }
+}
+
 /// On iPhone windows wider than they are tall (iPhone Duo inner display, landscape) iOS pins sheets
 /// to the leading edge. There we show a centered card instead; everywhere else it's a normal sheet.
 private struct AdaptiveSheet<SheetContent: View>: ViewModifier {
@@ -280,6 +331,10 @@ private struct AdaptiveSheet<SheetContent: View>: ViewModifier {
 }
 
 extension View {
+    func verticalBarMenu<Menu: View>(hasVerticalBar: Binding<Bool>, @ViewBuilder menu: @escaping () -> Menu) -> some View {
+        modifier(VerticalBarMenu(hasVerticalBar: hasVerticalBar, menu: menu))
+    }
+
     func adaptiveSheet<Content: View>(isPresented: Binding<Bool>, fitsContent: Bool = false, @ViewBuilder content: @escaping () -> Content) -> some View {
         modifier(AdaptiveSheet(isPresented: isPresented, fitsContent: fitsContent, sheetContent: content))
     }
