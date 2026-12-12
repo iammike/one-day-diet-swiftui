@@ -112,12 +112,13 @@ struct ContentView: View {
     private var content: some View {
         VStack {
             // Animated container: slides in/out when date changes
-            VStack {
+            VStack(spacing: 0) {
                 // Header: swipe gesture lives here only (day controls are in the toolbar)
                 VStack {
                     Text("Total Score: \(viewModel.calculateTotalScore())")
                         .font(.title)
                 }
+                .padding(.top, 8)
                 .contentShape(Rectangle())
                 .simultaneousGesture(swipeGesture)
 
@@ -141,9 +142,11 @@ struct ContentView: View {
                         }
                     }
                 }
+                // Same gap below the score as above it, instead of the list's default top margin
+                .contentMargins(.top, 16, for: .scrollContent)
             }
-            // Keep rows readable on wide windows (iPhone Duo inner display, iPad, landscape)
-            .frame(maxWidth: 700)
+            // Use wide windows (iPhone Duo inner display, landscape) but keep rows readable on iPad
+            .frame(maxWidth: 1000)
             .frame(maxWidth: .infinity)
             .id(viewModel.currentDate)
             .transition(.asymmetric(
@@ -151,6 +154,8 @@ struct ContentView: View {
                 removal: .move(edge: swipeInsertEdge == .trailing ? .leading : .trailing)
             ))
         }
+        // One background for header and list, so the score doesn't sit in a band of its own
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .adaptiveSheet(isPresented: $showDatePickerSheet, fitsContent: true) {
             VStack(spacing: 20) {
                 DatePicker("Select Date", selection: $viewModel.currentDate, in: ...Date(), displayedComponents: .date)
