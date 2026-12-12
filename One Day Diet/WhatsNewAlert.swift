@@ -14,7 +14,7 @@ struct WhatsNewAlert {
         ("📱", "Turn your phone sideways: One Day Diet now works in landscape, with a wider list."),
         ("📖", "iPhone Duo support: One Day Diet fits both the cover screen and the open screen."),
         ("📅", "Use the arrows beside the date to change days, or tap the date to pick one."),
-        ("👈👉", "You can still swipe left or right on the score to change days.")
+        ("👈👉", "Swipe left or right anywhere on the page to change days.")
     ]
 
     var versionTitle: String { "What's New in \(currentVersion)?" }

@@ -39,7 +39,9 @@ struct ContentView: View {
     private var swipeGesture: some Gesture {
         DragGesture(minimumDistance: 20)
             .onEnded { value in
-                guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                // Clearly sideways, so a slightly diagonal scroll doesn't change the day
+                guard abs(value.translation.width) > 50,
+                      abs(value.translation.width) > abs(value.translation.height) * 2 else { return }
                 if value.translation.width < 0 {
                     guard !Calendar.current.isDateInToday(viewModel.currentDate) else { return }
                     changeDate(by: 1)
@@ -139,18 +141,21 @@ struct ContentView: View {
     }
 
     private var content: some View {
-        VStack {
-            // Animated container: slides in/out when date changes
-            VStack(spacing: 0) {
-                // Header: swipe gesture lives here only (day controls are in the toolbar)
-                VStack {
-                    Text("Total Score: \(viewModel.calculateTotalScore())")
-                        .font(.title)
-                }
-                .padding(.top, 8)
-                .contentShape(Rectangle())
-                .simultaneousGesture(swipeGesture)
+        VStack(spacing: 0) {
+            // The label stays put; only the number rolls to the new value, on a day change or a serving change
+            let score = viewModel.calculateTotalScore()
+            HStack(spacing: 0) {
+                Text("Total Score: ")
+                Text("\(score)")
+                    .contentTransition(.numericText(value: Double(score)))
+                    .animation(.snappy, value: score)
+            }
+            .font(.title)
+            .padding(.top, 8)
+            .accessibilityElement(children: .combine)
 
+            // Only the table slides in and out when the date changes
+            VStack(spacing: 0) {
                 List {
                     ForEach(0..<foodGroupsData.count, id: \.self) { index in
                         FoodGroupStepperView(foodGroup: foodGroupsData[index], serving: $viewModel.selectedServings[index])
@@ -183,11 +188,12 @@ struct ContentView: View {
                 removal: .move(edge: swipeInsertEdge == .trailing ? .leading : .trailing)
             ))
         }
+        // Swipe anywhere on the page to change days; the gesture only acts on mostly horizontal drags,
+        // so the list still scrolls and the steppers still tap
+        .contentShape(Rectangle())
+        .simultaneousGesture(swipeGesture)
         // One background for header and list, so the score doesn't sit in a band of its own
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
-        .onChange(of: viewModel.currentDate) { _, newValue in
-            viewModel.updateData(for: newValue)
-        }
         .onAppear {
             if whatsNewAlert.shouldShowAlert() {
                 showVersionAlert = true

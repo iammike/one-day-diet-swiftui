@@ -60,7 +60,14 @@ enum StatsRange: String, CaseIterable {
 class ViewModel: ObservableObject {
     @Published var selectedServings: [Int]
     @Published var selectedTrackableServings: [Int]
-    @Published var currentDate: Date = Date()
+    // Load the day's servings as part of changing the date, so no view ever sees the new date with the old
+    // day's servings (rows save what they see, which would copy one day's servings onto another)
+    @Published var currentDate: Date = Date() {
+        didSet {
+            guard oldValue.formattedDate != currentDate.formattedDate else { return }
+            updateData(for: currentDate)
+        }
+    }
     private var servingsDataStore: [String: [Int]] = [:]
     private var undoServings: [Int]?
     private var undoTrackableServings: [Int]?
